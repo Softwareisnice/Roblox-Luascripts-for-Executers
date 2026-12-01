@@ -1,0 +1,219 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+if not player then
+	warn("Das Script muss ein LocalScript sein.")
+	return
+end
+
+local SPEED = 55
+
+local character
+local humanoid
+local root
+local enabled = false
+
+local oldPlatformStand = false
+local oldAutoRotate = true
+local collisionBefore = {}
+
+local descendantConnection
+local flightAttachment
+local antiGravity
+
+local function setPartNoClip(part)
+	if not part:IsA("BasePart") then
+		return
+	end
+
+	if collisionBefore[part] == nil then
+		collisionBefore[part] = part.CanCollide
+	end
+
+	part.CanCollide = false
+end
+
+local function disableFlight()
+	if not enabled then
+		return
+	end
+
+	enabled = false
+
+	if descendantConnection then
+		descendantConnection:Disconnect()
+		descendantConnection = nil
+	end
+
+	if antiGravity then
+		antiGravity:Destroy()
+		antiGravity = nil
+	end
+
+	if flightAttachment then
+		flightAttachment:Destroy()
+		flightAttachment = nil
+	end
+
+	for part, canCollide in pairs(collisionBefore) do
+		if part.Parent then
+			part.CanCollide = canCollide
+		end
+	end
+	table.clear(collisionBefore)
+
+	if root and root.Parent then
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+
+	if humanoid and humanoid.Parent then
+		humanoid.PlatformStand = oldPlatformStand
+		humanoid.AutoRotate = oldAutoRotate
+
+		if not oldPlatformStand then
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end
+
+	print("Flugmodus aus")
+end
+
+local function enableFlight()
+	if not character or not humanoid or not root then
+		warn("Dein Charakter ist noch nicht bereit.")
+		return
+	end
+
+	enabled = true
+	oldPlatformStand = humanoid.PlatformStand
+	oldAutoRotate = humanoid.AutoRotate
+
+	for _, item in ipairs(character:GetDescendants()) do
+		setPartNoClip(item)
+	end
+
+	descendantConnection = character.DescendantAdded:Connect(setPartNoClip)
+
+	flightAttachment = Instance.new("Attachment")
+	flightAttachment.Name = "StudioFlightAttachment"
+	flightAttachment.Parent = root
+
+	antiGravity = Instance.new("VectorForce")
+	antiGravity.Name = "StudioAntiGravity"
+	antiGravity.Attachment0 = flightAttachment
+	antiGravity.RelativeTo = Enum.ActuatorRelativeTo.World
+	antiGravity.ApplyAtCenterOfMass = true
+	antiGravity.Parent = root
+
+	humanoid.PlatformStand = true
+	humanoid.AutoRotate = false
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+
+	print("Flugmodus an — WASD bewegen, Leertaste steigen, Strg sinken")
+end
+
+local function toggleFlight()
+	if enabled then
+		disableFlight()
+	else
+		enableFlight()
+	end
+end
+
+local function bindCharacter(newCharacter)
+	if enabled then
+		disableFlight()
+	end
+
+	character = newCharacter
+	humanoid = character:WaitForChild("Humanoid")
+	root = character:WaitForChild("HumanoidRootPart")
+end
+
+player.CharacterAdded:Connect(bindCharacter)
+
+if player.Character then
+	bindCharacter(player.Character)
+end
+
+-- E schaltet den Flugmodus ein und aus
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+
+	if input.KeyCode == Enum.KeyCode.E then
+		toggleFlight()
+	end
+end)
+
+RunService.PreSimulation:Connect(function()
+	if not enabled or not character or not root or not root.Parent then
+		return
+	end
+
+	-- No-Clip aktiv halten
+	for _, item in ipairs(character:GetDescendants()) do
+		if item:IsA("BasePart") then
+			item.CanCollide = false
+		end
+	end
+
+	-- Schwerkraft ausgleichen, damit der Charakter beim Stillstand schwebt
+	if antiGravity then
+		antiGravity.Force = Vector3.new(
+			0,
+			root.AssemblyMass * workspace.Gravity,
+			0
+		)
+	end
+
+	local camera = workspace.CurrentCamera
+	local look = camera and camera.CFrame.LookVector or root.CFrame.LookVector
+	local right = camera and camera.CFrame.RightVector or root.CFrame.RightVector
+
+	local direction = Vector3.zero
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		direction += look
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		direction -= look
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+		direction += right
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+		direction -= right
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		direction += Vector3.yAxis
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+		or UserInputService:IsKeyDown(Enum.KeyCode.RightControl) then
+		direction -= Vector3.yAxis
+	end
+
+	if direction.Magnitude > 0 then
+		root.AssemblyLinearVelocity = direction.Unit * SPEED
+	else
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+
+	-- Charakter horizontal in Bewegungsrichtung drehen
+	local facing = Vector3.new(direction.X, 0, direction.Z)
+
+	-- Wenn du stillstehst oder nur senkrecht fliegst: zur Kamera schauen
+	if facing.Magnitude < 0.001 then
+		facing = Vector3.new(look.X, 0, look.Z)
+	end
+
+	if facing.Magnitude > 0.001 then
+		root.CFrame = CFrame.lookAt(
+			root.Position,
+			root.Position + facing.Unit
+		)
+	end
+end)
