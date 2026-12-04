@@ -2,10 +2,10 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
+local player = Players.LocalPlayer
 
-local SPEED = 150 
--- or every other positiv number
 
+local SPEED = 150
 
 local character
 local humanoid
@@ -74,12 +74,12 @@ local function disableFlight()
 		end
 	end
 
-	print("Flightmode Off")
+	print("Flugmodus aus")
 end
 
 local function enableFlight()
 	if not character or not humanoid or not root then
-		warn("Fly false")
+		warn("Dein Charakter ist noch nicht bereit.")
 		return
 	end
 
@@ -94,7 +94,7 @@ local function enableFlight()
 	descendantConnection = character.DescendantAdded:Connect(setPartNoClip)
 
 	flightAttachment = Instance.new("Attachment")
-	flightAttachment.Name = "FlightAttachment"
+	flightAttachment.Name = "StudioFlightAttachment"
 	flightAttachment.Parent = root
 
 	antiGravity = Instance.new("VectorForce")
@@ -108,7 +108,7 @@ local function enableFlight()
 	humanoid.AutoRotate = false
 	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
-	print("Flugmodus an — WASD bewegen, Leertaste steigen, Strg sinken")
+	print("fly true")
 end
 
 local function toggleFlight()
@@ -135,13 +135,13 @@ if player.Character then
 	bindCharacter(player.Character)
 end
 
--- E to toggel
+-- togel with X
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
 
-	if input.KeyCode == Enum.KeyCode.E then
+	if input.KeyCode == Enum.KeyCode.X then
 		toggleFlight()
 	end
 end)
@@ -151,14 +151,14 @@ RunService.PreSimulation:Connect(function()
 		return
 	end
 
-	-- aktivate No-Clip 
+	-- No-Clip
 	for _, item in ipairs(character:GetDescendants()) do
 		if item:IsA("BasePart") then
 			item.CanCollide = false
 		end
 	end
 
-	-- Gravity
+	-- Graviti
 	if antiGravity then
 		antiGravity.Force = Vector3.new(
 			0,
@@ -199,10 +199,9 @@ RunService.PreSimulation:Connect(function()
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 
-	-- Charakter horizontal in Bewegungsrichtung drehen
 	local facing = Vector3.new(direction.X, 0, direction.Z)
 
-	-- Wenn du stillstehst oder nur senkrecht fliegst: zur Kamera schauen
+
 	if facing.Magnitude < 0.001 then
 		facing = Vector3.new(look.X, 0, look.Z)
 	end
