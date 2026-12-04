@@ -29,7 +29,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
             character:PivotTo(savedCFrame)
             print("Zur gespeicherten Position teleportiert!")
         else
-            print("Drücke zuerst X, um eine Position zu speichern.")
+            print("First press X before Teleporting.")
         end
     end
 end)
