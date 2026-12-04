@@ -2,13 +2,10 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-local player = Players.LocalPlayer
-if not player then
-	warn("Das Script muss ein LocalScript sein.")
-	return
-end
 
-local SPEED = 55
+local SPEED = 150 
+-- or every other positiv number
+
 
 local character
 local humanoid
@@ -77,12 +74,12 @@ local function disableFlight()
 		end
 	end
 
-	print("Flugmodus aus")
+	print("Flightmode Off")
 end
 
 local function enableFlight()
 	if not character or not humanoid or not root then
-		warn("Dein Charakter ist noch nicht bereit.")
+		warn("Fly false")
 		return
 	end
 
@@ -97,7 +94,7 @@ local function enableFlight()
 	descendantConnection = character.DescendantAdded:Connect(setPartNoClip)
 
 	flightAttachment = Instance.new("Attachment")
-	flightAttachment.Name = "StudioFlightAttachment"
+	flightAttachment.Name = "FlightAttachment"
 	flightAttachment.Parent = root
 
 	antiGravity = Instance.new("VectorForce")
@@ -138,7 +135,7 @@ if player.Character then
 	bindCharacter(player.Character)
 end
 
--- E schaltet den Flugmodus ein und aus
+-- E to toggel
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
@@ -154,14 +151,14 @@ RunService.PreSimulation:Connect(function()
 		return
 	end
 
-	-- No-Clip aktiv halten
+	-- aktivate No-Clip 
 	for _, item in ipairs(character:GetDescendants()) do
 		if item:IsA("BasePart") then
 			item.CanCollide = false
 		end
 	end
 
-	-- Schwerkraft ausgleichen, damit der Charakter beim Stillstand schwebt
+	-- Gravity
 	if antiGravity then
 		antiGravity.Force = Vector3.new(
 			0,
